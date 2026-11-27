@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>US Voronoi Explorer — OSM + Leaflet + Turf</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<style>
+  :root {
+    --ink: #e8ecf4;
+    --muted: #93a4bb;
+    --panel: rgba(14, 20, 34, 0.88);
+    --panel-border: rgba(255, 255, 255, 0.12);
+    --accent: #38bdf8;
+    --accent-ink: #04263a;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: #0b1020;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #map {
+    position: absolute;
+    inset: 0;
+    background: #0b1020;
+  }
+
+  /* ---------------- Control panel ---------------- */
+  .panel {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 1000;
+    width: 312px;
+    max-width: calc(100vw - 28px);
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 16px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font-size: 13px;
+    overflow: hidden;
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 14px 14px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .panel-head h1 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+  }
+
+  .panel-head .sub {
+    margin: 2px 0 0;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .icon-btn {
+    margin-left: auto;
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .icon-btn:hover { background: rgba(255, 255, 255, 0.14); }
+
+  .panel-body { padding: 12px 14px 14px; }
+  .panel.collapsed .panel-body { display: none; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .stats > div {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 10px;
+    padding: 7px 8px;
+    text-align: center;
+  }
+
+  .stats span {
+    display: block;
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+    font-weight: 650;
+  }
+
+  .stats label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--ink);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    font-weight: 550;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 120ms ease, transform 80ms ease;
+  }
+  .btn:hover { background: rgba(255, 255, 255, 0.15); }
+  .btn:active { transform: translateY(1px); }
+
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+  .btn.primary:hover { background: #7fd3fb; }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: -2px 0 12px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .slider-row input[type="range"] {
+    flex: 1 1 auto;
+    accent-color: var(--accent);
+    height: 18px;
+  }
+
+  .slider-row output {
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    min-width: 26px;
+    text-align: right;
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .check input {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+    margin: 0;
+  }
+
+  .hint, .note {
+    margin: 10px 0 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  .note { margin-top: 6px; }
+  .note.warn { color: #fbbf24; }
+  .note.ok { color: #6ee7b7; }
+
+  /* ---------------- Seed point markers ---------------- */
+  .vpoint {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2.5px solid #0f172a;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7), 0 2px 7px rgba(0, 0, 0, 0.55);
+    cursor: grab;
+    transition: transform 90ms ease;
+  }
+  .vpoint:hover { transform: scale(1.18); }
+  .vpoint:active { cursor: grabbing; }
+
+  /* ---------------- Tooltip ---------------- */
+  .leaflet-tooltip.vtip {
+    background: rgba(10, 16, 28, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 9px;
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.35;
+    padding: 7px 10px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  }
+
+  .vtip .tt-coords {
+    color: var(--muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
+
+  .vtip .tt-area {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Lighten the default attribution so it reads on the OSM basemap */
+  .leaflet-control-attribution {
+    background: rgba(255, 255, 255, 0.85) !important;
+    font-size: 10.5px;
+  }
+
+  /* ---------------- Mobile: panel becomes a bottom sheet ---------------- */
+  @media (max-width: 640px) {
+    .panel {
+      top: auto;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      width: auto;
+    }
+    .panel.collapsed .panel-body { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+
+<body>
+  <div id="map"></div>
+
+  <div class="panel" id="panel">
+    <div class="panel-head">
+      <div>
+        <h1>US Voronoi Explorer</h1>
+        <p class="sub">OpenStreetMap · Leaflet · Turf.js</p>
+      </div>
+      <button class="icon-btn" id="togglePanel" aria-label="Collapse panel" aria-expanded="true">–</button>
+    </div>
+
+    <div class="panel-body" id="panelBody">
+      <div class="stats">
+        <div><span id="statPoints">0</span><label>points</label></div>
+        <div><span id="statCells">0</span><label>cells</label></div>
+        <div><span id="statMs">—</span><label>compute</label></div>
+      </div>
+
+      <div class="row">
+        <button class="btn primary" id="btnCities">Major cities</button>
+        <button class="btn" id="btnScatter">Scatter</button>
+        <button class="btn" id="btnClear">Clear all</button>
+        <button class="btn" id="btnExport">Export GeoJSON</button>
+      </div>
+
+      <div class="slider-row">
+        <label for="rngN">Scatter count</label>
+        <input id="rngN" type="range" min="5" max="200" step="5" value="40" />
+        <output id="rngNOut" for="rngN">40</output>
+      </div>
+
+      <label class="check"><input type="checkbox" id="chkClip" checked /> Clip cells to US outline</label>
+      <label class="check"><input type="checkbox" id="chkPoints" checked /> Show seed points</label>
+
+      <p class="hint" id="hint">Click the map to add a point · drag a dot to move it · click a dot to delete it.</p>
+      <p class="note" id="note">Loading US outline…</p>
+    </div>
+  </div>
+
+  <!-- Libraries -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* ============================================================
+       CONFIG
+       ============================================================ */
+
+    // Bounding box of the contiguous US: [minLng, minLat, maxLng, maxLat]
+    const CONUS_BBOX = [-125.0, 24.4, -66.9, 49.5];
+
+    // Public-domain-ish state polygons (also served with CORS by raw.githubusercontent.com)
+    const US_STATES_URL =
+      'https://cdn.jsdelivr.net/gh/PublicaMundi/MappingAPI@master/data/geojson/us-states.json';
+
+    // A handful of real seed data so the map is interesting on first load.
+    // [name, lat, lng]
+    const CITIES = [
+      ['New York, NY', 40.7128, -74.0060],
+      ['Los Angeles, CA', 34.0522, -118.2437],
+      ['Chicago, IL', 41.8781, -87.6298],
+      ['Houston, TX', 29.7604, -95.3698],
+      ['Phoenix, AZ', 33.4484, -112.0740],
+      ['Philadelphia, PA', 39.9526, -75.1652],
+      ['San Antonio, TX', 29.4241, -98.4936],
+      ['San Diego, CA', 32.7157, -117.1611],
+      ['Dallas, TX', 32.7767, -96.7970],
+      ['San Jose, CA', 37.3382, -121.8863],
+      ['Austin, TX', 30.2672, -97.7431],
+      ['Jacksonville, FL', 30.3322, -81.6557],
+      ['Fort Worth, TX', 32.7555, -97.3308],
+      ['Columbus, OH', 39.9612, -82.9988],
+      ['Charlotte, NC', 35.2271, -80.8431],
+      ['Indianapolis, IN', 39.7684, -86.1581],
+      ['San Francisco, CA', 37.7749, -122.4194],
+      ['Seattle, WA', 47.6062, -122.3321],
+      ['Denver, CO', 39.7392, -104.9903],
+      ['Washington, DC', 38.9072, -77.0369],
+      ['Boston, MA', 42.3601, -71.0589],
+      ['El Paso, TX', 31.7619, -106.4850],
+      ['Nashville, TN', 36.1627, -86.7816],
+      ['Detroit, MI', 42.3314, -83.0458],
+      ['Oklahoma City, OK', 35.4676, -97.5164],
+      ['Portland, OR', 45.5152, -122.6784],
+      ['Las Vegas, NV', 36.1699, -115.1398],
+      ['Memphis, TN', 35.1495, -90.0490],
+      ['Louisville, KY', 38.2527, -85.7585],
+      ['Baltimore, MD', 39.2904, -76.6122],
+      ['Milwaukee, WI', 43.0389, -87.9065],
+      ['Albuquerque, NM', 35.0844, -106.6504],
+      ['Tucson, AZ', 32.2226, -110.9747],
+      ['Fresno, CA', 36.7378, -119.7871],
+      ['Sacramento, CA', 38.5816, -121.4944],
+      ['Kansas City, MO', 39.0997, -94.5786],
+      ['Atlanta, GA', 33.7490, -84.3880],
+      ['Omaha, NE', 41.2565, -95.9345],
+      ['Colorado Springs, CO', 38.8339, -104.8214],
+      ['Raleigh, NC', 35.7796, -78.6382],
+      ['Miami, FL', 25.7617, -80.1918],
+      ['Virginia Beach, VA', 36.8529, -75.9780],
+      ['Oakland, CA', 37.8044, -122.2712],
+      ['Minneapolis, MN', 44.9778, -93.2650],
+      ['Tulsa, OK', 36.1540, -95.9928],
+      ['Tampa, FL', 27.9506, -82.4572],
+      ['New Orleans, LA', 29.9511, -90.0715],
+      ['Wichita, KS', 37.6872, -97.3301],
+      ['Salt Lake City, UT', 40.7608, -111.8910],
+      ['Cleveland, OH', 41.4993, -81.6944],
+      ['Boise, ID', 43.6150, -116.2023],
+      ['Pittsburgh, PA', 40.4406, -79.9959],
+      ['St. Louis, MO', 38.6270, -90.1994],
+      ['Cincinnati, OH', 39.1031, -84.5120],
+      ['Anchorage, AK', 61.2181, -149.9003] // outside the CONUS box on purpose — see notes
+    ];
+
+    /* ============================================================
+       STATE
+       ============================================================ */
+
+    const state = {
+      points: [],              // { id, lat, lng, name }
+      markers: new Map(),      // id -> L.Marker
+      cells: [],               // last rendered GeoJSON features
+      cellLayer: null,         // L.GeoJSON
+      pointLayer: null,        // L.LayerGroup
+      clipToUS: true,
+      showPoints: true,
+      usStates: null,          // [{ name, feature, bbox }] limited to CONUS
+      conusFeature: null,      // Feature<MultiPolygon> for point-in-polygon tests
+      boundary: 'loading',     // loading | ready | error
+      queued: false,
+      lastMs: 0
+    };
+
+    let nextId = 1;
+
+    /* ============================================================
+       MAP
+       ============================================================ */
+
+    const map = L.map('map', {
+      zoomControl: false,
+      minZoom: 3,
+      maxZoom: 19,
+      worldCopyJump: false
+    });
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      crossOrigin: true,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    map.fitBounds(
+      [[CONUS_BBOX[1], CONUS_BBOX[0]], [CONUS_BBOX[3], CONUS_BBOX[2]]],
+      { padding: [14, 14] }
+    );
+
+    state.pointLayer = L.layerGroup().addTo(map);
+
+    /* ============================================================
+       SEED POINTS
+       ============================================================ */
+
+    function pointIcon() {
+      return L.divIcon({ className: 'vpoint', iconSize: [16, 16], iconAnchor: [8, 8] });
+    }
+
+    function addPoint(lat, lng, name = '') {
+      const p = { id: nextId++, lat, lng, name };
+
+      const marker = L.marker([lat, lng], {
+        icon: pointIcon(),
+        draggable: true,
+        keyboard: false,
+        riseOnHover: true,
+        autoPan: true,
+        title: (name ? name + ' — ' : '') + 'drag to move, click to delete'
+      });
+
+      // Live update while dragging: keep the model in sync, then re-render
+      marker.on('drag', () => {
+        const ll = marker.getLatLng();
+        p.lat = ll.lat;
+        p.lng = ll.lng;
+        schedule();
+      });
+      marker.on('dragend', schedule);
+      marker.on('click', () => removePoint(p.id));
+
+      marker.addTo(state.pointLayer);
+
+      state.points.push(p);
+      state.markers.set(p.id, marker);
+      schedule();
+    }
+
+    function removePoint(id) {
+      const i = state.points.findIndex(p => p.id === id);
+      if (i === -1) return;
+      state.points.splice(i, 1);
+
+      const marker = state.markers.get(id);
+      if (marker) {
+        state.pointLayer.removeLayer(marker);
+        state.markers.delete(id);
+      }
+      schedule();
+    }
+
+    function clearPoints() {
+      state.practically = null; // (no-op placeholder removed below)
+    }
+
+    function resetPoints() {
+      state.points = [];
+      state.markers.forEach(m => state.pointLayer.removeLayer(m));
+      state.markers.clear();
+      schedule();
+    }
+
+    function loadCities() {
+      resetPoints();
+      CITIES.forEach(([name, lat, lng]) => addPoint(lat, lng, name));
+    }
+
+    /* ============================================================
+       RANDOM SCATTER (rejection sampling inside the US outline)
+       ============================================================ */
+
+    function isInConus(lat, lng) {
+      if (state.conusFeature) {
+        return turf.booleanPointInPolygon(turf.point([lng, lat]), state.conusFeature);
+      }
+      return (
+        lng >= CONUS_BBOX[0] && lng <= CONUS_BBOX[2] &&
+        lat >= CONUS_BBOX[1] && lat <= CONUS_BBOX[3]
+      );
+    }
+
+    function scatter(n) {
+      resetPoints();
+
+      const width = CONUS_BBOX[2] - CONUS_BBOX[0];
+      const height = CONUS_BBOX[3] - CONUS_BBOX[1];
+      const minDist = 0.55 * Math.sqrt((width * height) / Math.max(n, 1)); // degrees
+      const placed = [];
+      let guard = 0;
+
+      while (placed.length < n && guard < n * 400) {
+        guard++;
+        const lng = CONUS_BBOX[0] + Math.random() * width;
+        const lat = CONUS_BBOX[1] + Math.random() * height;
+
+        if (!isInConus(lat, lng)) continue;
+
+        // Reject points that are too close to an existing one (avoids slivers)
+        const tooClose = placed.some(q => {
+          const dx = (q.lng - lng) * Math.cos((lat * Math.PI) / 180);
+          const dy = q.lat - lat;
+          return dx * dx + dy * dy < minDist * minDist;
+        });
+        if (tooClose) continue;
+
+        placed.push({ lat, lng });
+      }
+
+      placed.forEach(({ lat, lng }, i) => addPoint(lat, lng, 'Random ' + (i + 1)));
+    }
+
+    /* ============================================================
+       US OUTLINE
+       ============================================================ */
+
+    async function loadBoundary() {
+      try {
+        const res = await fetch(US_STATES_URL);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const geo = await res.json();
+
+        const states = [];
+        for (const f of geo.features) {
+          if (!f.geometry) continue;
+          const bbox = turf.bbox(f); // [minX, minY, maxX, maxY]
+          // Keep only states that overlap the CONUS box (drops AK, HI, …)
+          if (
+            bbox[2] < CONUS_BBOX[0] || bbox[0] > CONUS_BBOX[2] ||
+            bbox[3] < CONUS_BBOX[1] || bbox[1] > CONUS_BBOX[3]
+          ) continue;
+          states.push({ name: f.properties.name || '', feature: f, bbox });
+        }
+
+        state.usStates = states;
+        state.conusFeature = toMultiPolygonFeature(states);
+        state.boundary = 'ready';
+      } catch (err) {
+        console.warn('[voronoi] US outline failed to load:', err);
+        state.boundary = 'error';
+      }
+      updateStatus();
+      schedule();
+    }
+
+    function toMultiPolygonFeature(states) {
+      const polys = [];
+      for (const s of states) {
+        const g = s.feature.geometry;
+        if (g.type === 'Polygon') polys.push(g.coordinates);
+        else if (g.type === 'MultiPolygon') polys.push(...g.coordinates);
+      }
+      return { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: polys } };
+    }
+
+    /* ============================================================
+       VORONOI ENGINE
+       ============================================================ */
+
+    /**
+     * Build Voronoi cells for the current seeds.
+     *
+     * Why Mercator?  Turf's voronoi works in the coordinate space it is handed.
+     * Feeding it raw lon/lat means the bisectors are straight lines in degrees,
+     * which stretch east–west and bow once drawn on a Mercator basemap. Projecting
+     * to EPSG:3857 first (same projection as the OSM tiles) gives cells that are
+     * geometrically correct as they appear on screen, then we unproject.
+     */
+    function buildCells(points) {
+      // 1. Drop exact duplicates — degenerate cells break Delaunay triangulation
+      const seen = new Set();
+      const seeds = [];
+      for (const p of points) {
+        const key = p.lng.toFixed(7) + ',' + p.lat.toFixed(7);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        seeds.push(p);
+      }
+      if (seeds.length < 3) return [];
+
+      // 2. Project seeds to Web Mercator metres
+      let mercator;
+      try {
+        mercator = turf.toMercator(
+          turf.featureCollection(seeds.map(p => turf.point([p.lng, p.lat])))
+        );
+      } catch (err) {
+        console.error('[voronoi] projection failed:', err);
+        return [];
+      }
+
+      // 3. Clipping rectangle: the CONUS extent, grown to contain every seed
+      const base = turf.bbox(turf.toMercator(turf.bboxPolygon(CONUS_BBOX)));
+      const seedsBox = turf.bbox(mercator);
+      const bbox = [
+        Math.min(base[0], seedsBox[0]),
+        Math.min(base[1], seedsBox[1]),
+        Math.max(base[2], seedsBox[2]),
+        Math.max(base[3], seedsBox[3])
+      ];
+
+      // 4. Compute the diagram
+      let vor;
+      try {
+        vor = turf.voronoi(mercator, { bbox });
+      } catch (err) {
+        console.error('[voronoi] turf.voronoi failed:', err);
+        return [];
+      }
+
+      // 5. Unproject and attach the owning seed as properties
+      const wgs = turf.toWgs84(vor);
+      const cells = [];
+
+      wgs.features.forEach((f, i) => {
+        const ring = f.geometry && f.geometry.coordinates && f.geometry.coordinates[0];
+        if (!ring || ring.length < 4) return; // empty/degenerate cell — skip
+
+        const seed = seeds[i];
+        cells.push({
+          type: 'Feature',
+          geometry: f.geometry,
+          properties: {
+            index: i,
+            name: seed.name || 'Point ' + (i + 1),
+            lat: seed.lat,
+            lng: seed.lng
+          }
+        });
+      });
+
+      // 6. Clip to the actual US land outline
+      const clipped = state.clipToUS && state.usStates ? clipToOutline(cells) : cells;
+
+      // 7. Area is a nice sanity check and reads well in the tooltip
+      for (const c of clipped) {
+        try {
+          c.properties.areaKm2 = Math.round(turf.area(c) / 1e6);
+        } catch (_) { /* ignore */ }
+      }
+
+      return clipped;
+    }
+
+    /**
+     * Intersect each cell with the states it overlaps.
+     * Cells are small, so the bbox pre-filter usually leaves 1–3 candidate
+     * states per cell — much cheaper than intersecting against all of them.
+     */
+    function clipToOutline(cells) {
+      const out = [];
+
+      for (const cell of cells) {
+        const cb = turf.bbox(cell);
+        const parts = [];
+
+        for (const st of state.usStates) {
+          const sb = st.bbox;
+          if (cb[2] < sb[0] || cb[0] > sb[2] || cb[3] < sb[1] || cb[1] > sb[3]) continue;
+
+          let piece = null;
+          try {
+            piece = turf.intersect(cell, st.feature);
+          } catch (err) {
+            piece = null; // polygon-clipping can fail on self-touching input
+          }
+          if (!piece || !piece.geometry) continue;
+
+          if (piece.geometry.type === 'Polygon') {
+            parts.push(piece.geometry.coordinates);
+          } else if (piece.geometry.type === 'MultiPolygon') {
+            parts.push(...piece.geometry.coordinates);
+          }
+        }
+
+        // Keep only sane rings
+        const valid = parts.filter(ring => ring[0] && ring[0].length >= 4);
+        if (!valid.length) continue;
+
+        out.push({
+          type: 'Feature',
+          properties: cell.properties,
+          geometry:
+            valid.length === 1
+              ? { type: 'Polygon', coordinates: valid[0] }
+              : { type: 'MultiPolygon', coordinates: valid }
+        });
+      }
+
+      return out;
+    }
+
+    /* ============================================================
+       RENDER
+       ============================================================ */
+
+    function cellStyle(feature) {
+      const hue = ((feature.properties.index * 137.508) % 360).toFixed(0);
+      return {
+        color: `hsl(${hue} 80% 30%)`,
+        weight: 1.2,
+        opacity: 0.85,
+        fillColor: `hsl(${hue} 85% 55%)`,
+        fillOpacity: 0.34,
+        lineJoin: 'round'
+      };
+    }
+
+    function renderCells(features) {
+      if (state.cellLayer) {
+        map.removeLayer(state.cellLayer);
+        state.cellLayer = null;
+      }
+      if (!features.length) return;
+
+      state.cellLayer = L.geoJSON(
+        { type: 'FeatureCollection', features },
+        {
+          style: cellStyle,
+          onEachFeature: (feature, layer) => {
+            layer.bindTooltip(tooltipHtml(feature.properties), {
+              sticky: true,
+              direction: 'top',
+              className: 'vtip',
+              opacity: 1
+            });
+
+            layer.on('mouseover', () => {
+              layer.setStyle({ fillOpacity: 0.62, weight: 2.5, opacity: 1 });
+              layer.bringToFront();
+            });
+            layer.on('mouseout', () => layer.setStyle(cellStyle(feature)));
+          }
+        }
+      ).addTo(map);
+    }
+
+    function tooltipHtml(p) {
+      const area =
+        typeof p.areaKm2 === 'number'
+          ? `<span class="tt-area">≈ ${p.areaKm2.toLocaleString()} km²</span>`
+          : '';
+      return (
+        `<strong>${escapeHtml(p.name)}</strong>` +
+        `<div class="tt-coords">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</div>` +
+        area
+      );
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[ch]);
+    }
+
+    /* ============================================================
+       MAIN LOOP (rAF-throttled so drags stay smooth)
+       ============================================================ */
+
+    function schedule() {
+      if (state.queued) return;
+      state.queued = true;
+      requestAnimationFrame(() => {
+        state.queued = false;
+        recompute();
+      });
+    }
+
+    function recompute() {
+      const t0 = performance.now();
+      const cells = buildCells(state.points);
+      state.cells = cells;
+      renderCells(cells);
+      state.lastMs = performance.now() - t0;
+      updateStatus();
+    }
+
+    /* ============================================================
+       UI
+       ============================================================ */
+
+    const $ = id => document.getElementById(id);
+
+    function updateStatus() {
+      $('statPoints').textContent = state.points.length;
+      $('statCells').textContent = state.cells.length;
+      $('statMs').textContent = state.lastMs ? Math.round(state.lastMs) + ' ms' : '—';
+
+      let hint;
+      if (state.points.length < 3) {
+        hint = 'Add at least 3 points to build Voronoi cells.';
+      } else if (!state.cells.length) {
+        hint = 'No cells inside the clipping area — try points inside the US.';
+      } else {
+        hint = 'Click the map to add a point · drag a dot to move it · click a dot to delete it.';
+      }
+      $('hint').textContent = hint;
+
+      const note = $('note');
+      note.classList.remove('warn', 'ok');
+      if (state.boundary === 'loading') {
+        note.textContent = 'Loading US outline…';
+      } else if (state.boundary === 'ready') {
+        note.classList.add('ok');
+        note.textContent =
+          'Outline loaded (' + state.usStates.length + ' states/territories in CONUS). ' +
+          (state.clipToUS ? 'Cells are clipped to land.' : 'Clipping is off — cells fill the bounding box.');
+      } else {
+        note.classList.add('warn');
+        note.textContent =
+          'Could not load the US outline — cells are clipped to the CONUS bounding box only.';
+      }
+    }
+
+    function exportGeoJSON() {
+      if (!state.cells.length) {
+        alert('Nothing to export yet — add at least 3 points first.');
+        return;
+      }
+      const fc = { type: 'FeatureCollection', features: state.cells };
+      const blob = new Blob([JSON.stringify(fc, null, 2)], { type: 'application/geo+json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'us-voronoi-cells.geojson';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function wireUI() {
+      // Click / tap the map to add a point
+      map.on('click', e => {
+        const { lat, lng } = e.latlng;
+        addPoint(lat, lng, '');
+      });
+
+      $('btnCities').addEventListener('click', loadCities);
+      $('btnScatter').addEventListener('click', () => scatter(Number($('rngN').value)));
+      $('btnClear').addEventListener('click', resetPoints);
+      $('btnExport').addEventListener('click', exportGeoJSON);
+
+      $('rngN').addEventListener('input', e => {
+        $('rngNOut').textContent = e.target.value;
+      });
+
+      $('chkClip').addEventListener('change', e => {
+        state.clipToUS = e.target.checked;
+        schedule();
+      });
+
+      $('chkPoints').addEventListener('change', e => {
+        state.showPoints = e.target.checked;
+        if (state.showPoints) state.pointLayer.addTo(map);
+        else map.removeLayer(state.pointLayer);
+      });
+
+      $('togglePanel').addEventListener('click', () => {
+        const panel = $('panel');
+        const collapsed = panel.classList.toggle('collapsed');
+        $('togglePanel').textContent = collapsed ? '+' : '–';
+        $('togglePanel').setAttribute('aria-expanded', String(!collapsed));
+      });
+    }
+
+    /* ============================================================
+       BOOT
+       ============================================================ */
+
+    if (typeof L === 'undefined' || typeof turf === 'undefined') {
+      document.getElementById('note').textContent =
+        'Leaflet or Turf.js failed to load from the CDN — check your connection.';
+      return;
+    }
+
+    wireUI();
+    loadCities();     // instant cells from real data
+    loadBoundary();   // then refine by clipping to the actual US outline
+  })();
+  </script>
+</body>
+</html>
