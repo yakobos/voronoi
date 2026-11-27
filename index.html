@@ -95,7 +95,19 @@
 
   .panel-body { padding: 12px 14px 14px; }
   .panel.collapsed .panel-body { display: none; }
-
+  .select {
+    width: 100%;
+    margin: 0 0 10px;
+    padding: 7px 9px;
+    font: inherit;
+    font-size: 12.5px;
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9px;
+    cursor: pointer;
+  }
+  .select option { color: #0b1020; }
   .stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -302,7 +314,14 @@
         <input id="rngN" type="range" min="5" max="200" step="5" value="40" />
         <output id="rngNOut" for="rngN">40</output>
       </div>
-
+      <select class="select" id="basemap" aria-label="Basemap">
+        <option value="usgs-topo">USGS Topographic (recommended)</option>
+        <option value="usgs-imagery">USGS Imagery + Topo</option>
+        <option value="usgs-relief">USGS Shaded Relief</option>
+        <option value="carto-voyager">CARTO Voyager (OSM data)</option>
+        <option value="carto-dark">CARTO Dark (OSM data)</option>
+        <option value="osm">OpenStreetMap (needs a real Referer)</option>
+      </select>
       <label class="check"><input type="checkbox" id="chkClip" checked /> Clip cells to US outline</label>
       <label class="check"><input type="checkbox" id="chkPoints" checked /> Show seed points</label>
 
@@ -422,12 +441,86 @@
       worldCopyJump: false
     });
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      crossOrigin: true,
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
-    }).addTo(map);
+    /* --- Basemaps: all key-free. OSM's own servers are last for a reason. --- */
+    const BASEMAPS = {
+      'usgs-topo': {
+        label: 'USGS Topographic',
+        url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',
+        maxNativeZoom: 16,          // cache stops at 16; Leaflet upscales beyond
+        attribution:
+          'Tiles courtesy of the <a href="https://www.usgs.gov/" target="_blank" rel="noopener">U.S. Geological Survey</a> · The National Map'
+      },
+      'usgs-imagery': {
+        label: 'USGS Imagery + Topo',
+        url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryTopo/MapServer/tile/{z}/{y}/{x}',
+        maxNativeZoom: 16,
+        attribution:
+          'Tiles courtesy of the <a href="https://www.usgs.gov/" target="_blank" rel="noopener">U.S. Geological Survey</a> · The National Map'
+      },
+      'usgs-relief': {
+        label: 'USGS Shaded Relief',
+        url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSShadedReliefOnly/MapServer/tile/{z}/{y}/{x}',
+        maxNativeZoom: 16,
+        attribution:
+          'Tiles courtesy of the <a href="https://www.usgs.gov/" target="_blank" rel="noopener">U.S. Geological Survey</a> · The National Map'
+      },
+      'carto-voyager': {
+        label: 'CARTO Voyager',
+        url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+        subdomains: 'abcd',
+        maxNativeZoom: 20,
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
+      },
+      'carto-dark': {
+        label: 'CARTO Dark',
+        url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        subdomains: 'abcd',
+        maxNativeZoom: 20,
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
+      },
+      osm: {
+        label: 'OpenStreetMap',
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        maxNativeZoom: 19,
+        referrerPolicy: 'strict-origin-when-cross-origin',
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+      }
+    };
+
+    let basemapLayer = null;
+
+    function setBasemap(key) {
+      const spec = BASEMAPS[key];
+      if (!spec) return;
+
+      if (basemapLayer) {
+        map.removeLayer(basemapLayer);
+        basemapLayer = null;
+      }
+
+      basemapLayer = L.tileLayer(spec.url, {
+        // maxZoom lets the user keep zooming; maxNativeZoom caps the real tiles
+        maxZoom: 19,
+        maxNativeZoom: spec.maxNativeZoom,
+        subdomains: spec.subdomains || 'abc',
+        referrerPolicy: spec.referrerPolicy || 'strict-origin-when-cross-origin',
+        attribution: spec.attribution
+      }).addTo(map);
+
+      // Keep cells above the basemap after a swap
+      if (state.cellLayer) state.cellLayer.bringToFront();
+      if (state.pointLayer) state.pointLayer.eachLayer(l => l.bringToFront());
+
+      $('basemap').value = key;
+    }
+
+    // OSM's servers require a Referer, which a file:// page cannot send.
+    // Auto-select a provider that works without one.
+    const canUseOsm = location.protocol !== 'file:';
+    setBasemap(canUseOsm ? 'usgs-topo' : 'usgs-topo'); // USGS either way; see notes
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
@@ -873,7 +966,8 @@
         const { lat, lng } = e.latlng;
         addPoint(lat, lng, '');
       });
-
+      
+      $('basemap').addEventListener('change', e => setBasemap(e.target.value));
       $('btnCities').addEventListener('click', loadCities);
       $('btnScatter').addEventListener('click', () => scatter(Number($('rngN').value)));
       $('btnClear').addEventListener('click', resetPoints);
