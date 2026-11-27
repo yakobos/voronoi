@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>US Voronoi Explorer — OSM + Leaflet + Turf</title>
+<title>US Voronoi Explorer — Basemap + Leaflet + Turf</title>
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
@@ -11,18 +11,17 @@
   :root {
     --ink: #e8ecf4;
     --muted: #93a4bb;
-    --panel: rgba(14, 20, 34, 0.88);
+    --panel: rgba(14, 20, 34, 0.9);
     --panel-border: rgba(255, 255, 255, 0.12);
     --accent: #38bdf8;
     --accent-ink: #04263a;
+    --warn: #fbbf24;
+    --ok: #6ee7b7;
+    --bad: #f87171;
   }
 
   * { box-sizing: border-box; }
-
-  html, body {
-    height: 100%;
-    margin: 0;
-  }
+  html, body { height: 100%; margin: 0; }
 
   body {
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -43,7 +42,7 @@
     top: 14px;
     right: 14px;
     z-index: 1000;
-    width: 312px;
+    width: 320px;
     max-width: calc(100vw - 28px);
     background: var(--panel);
     border: 1px solid var(--panel-border);
@@ -62,14 +61,12 @@
     padding: 14px 14px 10px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
-
   .panel-head h1 {
     margin: 0;
     font-size: 14px;
     font-weight: 650;
     letter-spacing: 0.01em;
   }
-
   .panel-head .sub {
     margin: 2px 0 0;
     font-size: 11px;
@@ -95,26 +92,13 @@
 
   .panel-body { padding: 12px 14px 14px; }
   .panel.collapsed .panel-body { display: none; }
-  .select {
-    width: 100%;
-    margin: 0 0 10px;
-    padding: 7px 9px;
-    font: inherit;
-    font-size: 12.5px;
-    color: var(--ink);
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 9px;
-    cursor: pointer;
-  }
-  .select option { color: #0b1020; }
+
   .stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
     margin-bottom: 12px;
   }
-
   .stats > div {
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.07);
@@ -122,14 +106,12 @@
     padding: 7px 8px;
     text-align: center;
   }
-
   .stats span {
     display: block;
     font-variant-numeric: tabular-nums;
     font-size: 15px;
     font-weight: 650;
   }
-
   .stats label {
     display: block;
     font-size: 10px;
@@ -161,7 +143,6 @@
   }
   .btn:hover { background: rgba(255, 255, 255, 0.15); }
   .btn:active { transform: translateY(1px); }
-
   .btn.primary {
     background: var(--accent);
     border-color: var(--accent);
@@ -177,19 +158,31 @@
     font-size: 12px;
     color: var(--muted);
   }
-
   .slider-row input[type="range"] {
     flex: 1 1 auto;
     accent-color: var(--accent);
     height: 18px;
   }
-
   .slider-row output {
     font-variant-numeric: tabular-nums;
     color: var(--ink);
     min-width: 26px;
     text-align: right;
   }
+
+  .select {
+    width: 100%;
+    margin: 0 0 10px;
+    padding: 7px 9px;
+    font: inherit;
+    font-size: 12.5px;
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9px;
+    cursor: pointer;
+  }
+  .select option { color: #0b1020; background: #ffffff; }
 
   .check {
     display: flex;
@@ -199,7 +192,6 @@
     cursor: pointer;
     user-select: none;
   }
-
   .check input {
     accent-color: var(--accent);
     width: 15px;
@@ -213,10 +205,11 @@
     line-height: 1.45;
     color: var(--muted);
   }
-
   .note { margin-top: 6px; }
-  .note.warn { color: #fbbf24; }
-  .note.ok { color: #6ee7b7; }
+  .note.warn { color: var(--warn); }
+  .note.ok   { color: var(--ok); }
+  .note.bad  { color: var(--bad); }
+  .note.hidden { display: none; }
 
   /* ---------------- Seed point markers ---------------- */
   .vpoint {
@@ -243,14 +236,12 @@
     padding: 7px 10px;
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
   }
-
   .vtip .tt-coords {
     color: var(--muted);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
     margin-top: 2px;
   }
-
   .vtip .tt-area {
     display: inline-block;
     margin-top: 4px;
@@ -259,13 +250,11 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Lighten the default attribution so it reads on the OSM basemap */
   .leaflet-control-attribution {
     background: rgba(255, 255, 255, 0.85) !important;
     font-size: 10.5px;
   }
 
-  /* ---------------- Mobile: panel becomes a bottom sheet ---------------- */
   @media (max-width: 640px) {
     .panel {
       top: auto;
@@ -274,7 +263,6 @@
       right: 10px;
       width: auto;
     }
-    .panel.collapsed .panel-body { display: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -290,7 +278,7 @@
     <div class="panel-head">
       <div>
         <h1>US Voronoi Explorer</h1>
-        <p class="sub">OpenStreetMap · Leaflet · Turf.js</p>
+        <p class="sub">Basemap · Leaflet · Turf.js</p>
       </div>
       <button class="icon-btn" id="togglePanel" aria-label="Collapse panel" aria-expanded="true">–</button>
     </div>
@@ -314,19 +302,22 @@
         <input id="rngN" type="range" min="5" max="200" step="5" value="40" />
         <output id="rngNOut" for="rngN">40</output>
       </div>
+
       <select class="select" id="basemap" aria-label="Basemap">
-        <option value="usgs-topo">USGS Topographic (recommended)</option>
+        <option value="usgs-topo">USGS Topographic</option>
         <option value="usgs-imagery">USGS Imagery + Topo</option>
         <option value="usgs-relief">USGS Shaded Relief</option>
         <option value="carto-voyager">CARTO Voyager (OSM data)</option>
         <option value="carto-dark">CARTO Dark (OSM data)</option>
         <option value="osm">OpenStreetMap (needs a real Referer)</option>
       </select>
+
       <label class="check"><input type="checkbox" id="chkClip" checked /> Clip cells to US outline</label>
       <label class="check"><input type="checkbox" id="chkPoints" checked /> Show seed points</label>
 
       <p class="hint" id="hint">Click the map to add a point · drag a dot to move it · click a dot to delete it.</p>
       <p class="note" id="note">Loading US outline…</p>
+      <p class="note hidden" id="basemapNote"></p>
     </div>
   </div>
 
@@ -339,17 +330,30 @@
     'use strict';
 
     /* ============================================================
-       CONFIG
+       0. TINY HELPERS  — declared first so nothing can outrun them
+       ============================================================ */
+
+    const $ = id => document.getElementById(id);
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[ch]);
+    }
+
+    /* ============================================================
+       1. CONFIG
        ============================================================ */
 
     // Bounding box of the contiguous US: [minLng, minLat, maxLng, maxLat]
     const CONUS_BBOX = [-125.0, 24.4, -66.9, 49.5];
 
-    // Public-domain-ish state polygons (also served with CORS by raw.githubusercontent.com)
     const US_STATES_URL =
       'https://cdn.jsdelivr.net/gh/PublicaMundi/MappingAPI@master/data/geojson/us-states.json';
 
-    // A handful of real seed data so the map is interesting on first load.
+    const MAX_POINTS = 400;      // hard ceiling — beyond this the UI would stall
+    const DRAG_CLIP_LIMIT = 50;  // above this many points, skip clipping mid-drag
+
     // [name, lat, lng]
     const CITIES = [
       ['New York, NY', 40.7128, -74.0060],
@@ -405,25 +409,25 @@
       ['Boise, ID', 43.6150, -116.2023],
       ['Pittsburgh, PA', 40.4406, -79.9959],
       ['St. Louis, MO', 38.6270, -90.1994],
-      ['Cincinnati, OH', 39.1031, -84.5120],
-      ['Anchorage, AK', 61.2181, -149.9003] // outside the CONUS box on purpose — see notes
+      ['Cincinnati, OH', 39.1031, -84.5120]
     ];
 
     /* ============================================================
-       STATE
+       2. STATE
        ============================================================ */
 
     const state = {
-      points: [],              // { id, lat, lng, name }
-      markers: new Map(),      // id -> L.Marker
-      cells: [],               // last rendered GeoJSON features
-      cellLayer: null,         // L.GeoJSON
-      pointLayer: null,        // L.LayerGroup
+      points: [],
+      markers: new Map(),
+      cells: [],
+      cellLayer: null,
+      pointLayer: null,
       clipToUS: true,
       showPoints: true,
-      usStates: null,          // [{ name, feature, bbox }] limited to CONUS
-      conusFeature: null,      // Feature<MultiPolygon> for point-in-polygon tests
-      boundary: 'loading',     // loading | ready | error
+      dragging: false,
+      usStates: null,
+      conusFeature: null,
+      boundary: 'loading',
       queued: false,
       lastMs: 0
     };
@@ -431,41 +435,29 @@
     let nextId = 1;
 
     /* ============================================================
-       MAP
+       3. BASEMAPS
        ============================================================ */
 
-    const map = L.map('map', {
-      zoomControl: false,
-      minZoom: 3,
-      maxZoom: 19,
-      worldCopyJump: false
-    });
-
-    /* --- Basemaps: all key-free. OSM's own servers are last for a reason. --- */
     const BASEMAPS = {
       'usgs-topo': {
-        label: 'USGS Topographic',
         url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',
-        maxNativeZoom: 16,          // cache stops at 16; Leaflet upscales beyond
+        maxNativeZoom: 16,
         attribution:
           'Tiles courtesy of the <a href="https://www.usgs.gov/" target="_blank" rel="noopener">U.S. Geological Survey</a> · The National Map'
       },
       'usgs-imagery': {
-        label: 'USGS Imagery + Topo',
         url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryTopo/MapServer/tile/{z}/{y}/{x}',
         maxNativeZoom: 16,
         attribution:
           'Tiles courtesy of the <a href="https://www.usgs.gov/" target="_blank" rel="noopener">U.S. Geological Survey</a> · The National Map'
       },
       'usgs-relief': {
-        label: 'USGS Shaded Relief',
         url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSShadedReliefOnly/MapServer/tile/{z}/{y}/{x}',
         maxNativeZoom: 16,
         attribution:
           'Tiles courtesy of the <a href="https://www.usgs.gov/" target="_blank" rel="noopener">U.S. Geological Survey</a> · The National Map'
       },
       'carto-voyager': {
-        label: 'CARTO Voyager',
         url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
         subdomains: 'abcd',
         maxNativeZoom: 20,
@@ -473,7 +465,6 @@
           '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
       },
       'carto-dark': {
-        label: 'CARTO Dark',
         url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
         subdomains: 'abcd',
         maxNativeZoom: 20,
@@ -481,7 +472,6 @@
           '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
       },
       osm: {
-        label: 'OpenStreetMap',
         url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         maxNativeZoom: 19,
         referrerPolicy: 'strict-origin-when-cross-origin',
@@ -490,37 +480,16 @@
       }
     };
 
-    let basemapLayer = null;
+    /* ============================================================
+       4. MAP
+       ============================================================ */
 
-    function setBasemap(key) {
-      const spec = BASEMAPS[key];
-      if (!spec) return;
-
-      if (basemapLayer) {
-        map.removeLayer(basemapLayer);
-        basemapLayer = null;
-      }
-
-      basemapLayer = L.tileLayer(spec.url, {
-        // maxZoom lets the user keep zooming; maxNativeZoom caps the real tiles
-        maxZoom: 19,
-        maxNativeZoom: spec.maxNativeZoom,
-        subdomains: spec.subdomains || 'abc',
-        referrerPolicy: spec.referrerPolicy || 'strict-origin-when-cross-origin',
-        attribution: spec.attribution
-      }).addTo(map);
-
-      // Keep cells above the basemap after a swap
-      if (state.cellLayer) state.cellLayer.bringToFront();
-      if (state.pointLayer) state.pointLayer.eachLayer(l => l.bringToFront());
-
-      $('basemap').value = key;
-    }
-
-    // OSM's servers require a Referer, which a file:// page cannot send.
-    // Auto-select a provider that works without one.
-    const canUseOsm = location.protocol !== 'file:';
-    setBasemap(canUseOsm ? 'usgs-topo' : 'usgs-topo'); // USGS either way; see notes
+    const map = L.map('map', {
+      zoomControl: false,
+      minZoom: 3,
+      maxZoom: 19,
+      worldCopyJump: false
+    });
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
@@ -531,8 +500,82 @@
 
     state.pointLayer = L.layerGroup().addTo(map);
 
+    let basemapLayer = null;
+    let basemapKey = null;
+    let tileErrors = 0;
+    let basemapWarned = false;
+
+    function setBasemap(key) {
+      const spec = BASEMAPS[key];
+      if (!spec) return;
+
+      if (basemapLayer) {
+        map.removeLayer(basemapLayer);
+        basemapLayer = null;
+      }
+
+      basemapKey = key;
+      tileErrors = 0;
+      basemapWarned = false;
+      hideBasemapNote();
+
+      basemapLayer = L.tileLayer(spec.url, {
+        maxZoom: 19,                       // keep zooming past native; Leaflet upscales
+        maxNativeZoom: spec.maxNativeZoom,
+        subdomains: spec.subdomains || 'abc',
+        referrerPolicy: spec.referrerPolicy || 'strict-origin-when-cross-origin',
+        attribution: spec.attribution
+        // NOTE: no crossOrigin — it would require CORS headers on every tile
+      }).addTo(map);
+
+      basemapLayer.on('tileerror', e => {
+        tileErrors++;
+        if (tileErrors === 1) {
+          console.warn('[basemap] tile failed:', (e.tile && e.tile.src) || '(unknown url)');
+        }
+        if (tileErrors >= 6 && !basemapWarned) {
+          basemapWarned = true;
+          showBasemapNote(
+            'Tiles are not loading for "' + key + '". ' +
+            'Switch provider in the dropdown above, or check the console for the failing URL.',
+            'bad'
+          );
+        }
+      });
+
+      basemapLayer.on('tileload', () => {
+        if (basemapWarned && tileErrors > 0) {
+          // a success after a run of failures: clear the warning
+          tileErrors = 0;
+          basemapWarned = false;
+          hideBasemapNote();
+        }
+      });
+
+      const sel = $('basemap');
+      if (sel) sel.value = key;
+    }
+
+    function showBasemapNote(text, cls) {
+      const el = $('basemapNote');
+      if (!el) return;
+      el.textContent = text;
+      el.className = 'note ' + (cls || 'warn');
+    }
+
+    function hideBasemapNote() {
+      const el = $('basemapNote');
+      if (!el) return;
+      el.textContent = '';
+      el.className = 'note hidden';
+    }
+
+    // OSM's volunteer tile servers require a Referer header, which a
+    // file:// page cannot send. USGS is key-free and referer-free.
+    setBasemap('usgs-topo');
+
     /* ============================================================
-       SEED POINTS
+       5. SEED POINTS
        ============================================================ */
 
     function pointIcon() {
@@ -540,6 +583,11 @@
     }
 
     function addPoint(lat, lng, name = '') {
+      if (state.points.length >= MAX_POINTS) {
+        showBasemapNote('Point limit reached (' + MAX_POINTS + '). Clear some points first.', 'warn');
+        return;
+      }
+
       const p = { id: nextId++, lat, lng, name };
 
       const marker = L.marker([lat, lng], {
@@ -547,18 +595,25 @@
         draggable: true,
         keyboard: false,
         riseOnHover: true,
+        bubblingMouseEvents: false,   // clicking a dot must not also add a dot
         autoPan: true,
         title: (name ? name + ' — ' : '') + 'drag to move, click to delete'
       });
 
-      // Live update while dragging: keep the model in sync, then re-render
+      marker.on('dragstart', () => { state.dragging = true; });
+
       marker.on('drag', () => {
         const ll = marker.getLatLng();
         p.lat = ll.lat;
         p.lng = ll.lng;
         schedule();
       });
-      marker.on('dragend', schedule);
+
+      marker.on('dragend', () => {
+        state.dragging = false;
+        schedule();
+      });
+
       marker.on('click', () => removePoint(p.id));
 
       marker.addTo(state.pointLayer);
@@ -581,14 +636,11 @@
       schedule();
     }
 
-    function clearPoints() {
-      state.practically = null; // (no-op placeholder removed below)
-    }
-
     function resetPoints() {
       state.points = [];
       state.markers.forEach(m => state.pointLayer.removeLayer(m));
       state.markers.clear();
+      hideBasemapNote();
       schedule();
     }
 
@@ -598,7 +650,7 @@
     }
 
     /* ============================================================
-       RANDOM SCATTER (rejection sampling inside the US outline)
+       6. RANDOM SCATTER
        ============================================================ */
 
     function isInConus(lat, lng) {
@@ -616,7 +668,7 @@
 
       const width = CONUS_BBOX[2] - CONUS_BBOX[0];
       const height = CONUS_BBOX[3] - CONUS_BBOX[1];
-      const minDist = 0.55 * Math.sqrt((width * height) / Math.max(n, 1)); // degrees
+      const minDist = 0.55 * Math.sqrt((width * height) / Math.max(n, 1));
       const placed = [];
       let guard = 0;
 
@@ -627,7 +679,6 @@
 
         if (!isInConus(lat, lng)) continue;
 
-        // Reject points that are too close to an existing one (avoids slivers)
         const tooClose = placed.some(q => {
           const dx = (q.lng - lng) * Math.cos((lat * Math.PI) / 180);
           const dy = q.lat - lat;
@@ -642,7 +693,7 @@
     }
 
     /* ============================================================
-       US OUTLINE
+       7. US OUTLINE
        ============================================================ */
 
     async function loadBoundary() {
@@ -654,13 +705,12 @@
         const states = [];
         for (const f of geo.features) {
           if (!f.geometry) continue;
-          const bbox = turf.bbox(f); // [minX, minY, maxX, maxY]
-          // Keep only states that overlap the CONUS box (drops AK, HI, …)
+          const bbox = turf.bbox(f);
           if (
             bbox[2] < CONUS_BBOX[0] || bbox[0] > CONUS_BBOX[2] ||
             bbox[3] < CONUS_BBOX[1] || bbox[1] > CONUS_BBOX[3]
           ) continue;
-          states.push({ name: f.properties.name || '', feature: f, bbox });
+          states.push({ name: (f.properties && f.properties.name) || '', feature: f, bbox });
         }
 
         state.usStates = states;
@@ -681,24 +731,21 @@
         if (g.type === 'Polygon') polys.push(g.coordinates);
         else if (g.type === 'MultiPolygon') polys.push(...g.coordinates);
       }
-      return { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: polys } };
+      return {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'MultiPolygon', coordinates: polys }
+      };
     }
 
     /* ============================================================
-       VORONOI ENGINE
+       8. VORONOI ENGINE
        ============================================================ */
 
-    /**
-     * Build Voronoi cells for the current seeds.
-     *
-     * Why Mercator?  Turf's voronoi works in the coordinate space it is handed.
-     * Feeding it raw lon/lat means the bisectors are straight lines in degrees,
-     * which stretch east–west and bow once drawn on a Mercator basemap. Projecting
-     * to EPSG:3857 first (same projection as the OSM tiles) gives cells that are
-     * geometrically correct as they appear on screen, then we unproject.
-     */
-    function buildCells(points) {
-      // 1. Drop exact duplicates — degenerate cells break Delaunay triangulation
+    function buildCells(points, opts) {
+      const clip = !!(opts && opts.clip) && state.clipToUS && !!state.usStates;
+
+      // 1. De-duplicate: identical coords produce degenerate/empty cells
       const seen = new Set();
       const seeds = [];
       for (const p of points) {
@@ -709,7 +756,8 @@
       }
       if (seeds.length < 3) return [];
 
-      // 2. Project seeds to Web Mercator metres
+      // 2. Project to Web Mercator (EPSG:3857) — same space as the tiles,
+      //    so bisectors look correct on screen instead of in raw degrees.
       let mercator;
       try {
         mercator = turf.toMercator(
@@ -720,7 +768,7 @@
         return [];
       }
 
-      // 3. Clipping rectangle: the CONUS extent, grown to contain every seed
+      // 3. Clipping rectangle: CONUS extent, expanded to contain every seed
       const base = turf.bbox(turf.toMercator(turf.bboxPolygon(CONUS_BBOX)));
       const seedsBox = turf.bbox(mercator);
       const bbox = [
@@ -730,7 +778,7 @@
         Math.max(base[3], seedsBox[3])
       ];
 
-      // 4. Compute the diagram
+      // 4. The diagram itself
       let vor;
       try {
         vor = turf.voronoi(mercator, { bbox });
@@ -739,13 +787,13 @@
         return [];
       }
 
-      // 5. Unproject and attach the owning seed as properties
+      // 5. Unproject, pair each cell with its seed
       const wgs = turf.toWgs84(vor);
       const cells = [];
 
       wgs.features.forEach((f, i) => {
         const ring = f.geometry && f.geometry.coordinates && f.geometry.coordinates[0];
-        if (!ring || ring.length < 4) return; // empty/degenerate cell — skip
+        if (!ring || ring.length < 4) return;
 
         const seed = seeds[i];
         cells.push({
@@ -760,24 +808,19 @@
         });
       });
 
-      // 6. Clip to the actual US land outline
-      const clipped = state.clipToUS && state.usStates ? clipToOutline(cells) : cells;
+      // 6. Clip to land
+      const finalCells = clip ? clipToOutline(cells) : cells;
 
-      // 7. Area is a nice sanity check and reads well in the tooltip
-      for (const c of clipped) {
+      // 7. Area for the tooltip
+      for (const c of finalCells) {
         try {
           c.properties.areaKm2 = Math.round(turf.area(c) / 1e6);
         } catch (_) { /* ignore */ }
       }
 
-      return clipped;
+      return finalCells;
     }
 
-    /**
-     * Intersect each cell with the states it overlaps.
-     * Cells are small, so the bbox pre-filter usually leaves 1–3 candidate
-     * states per cell — much cheaper than intersecting against all of them.
-     */
     function clipToOutline(cells) {
       const out = [];
 
@@ -793,7 +836,7 @@
           try {
             piece = turf.intersect(cell, st.feature);
           } catch (err) {
-            piece = null; // polygon-clipping can fail on self-touching input
+            piece = null; // polygon-clipping can choke on self-touching rings
           }
           if (!piece || !piece.geometry) continue;
 
@@ -804,8 +847,7 @@
           }
         }
 
-        // Keep only sane rings
-        const valid = parts.filter(ring => ring[0] && ring[0].length >= 4);
+        const valid = parts.filter(ring => ring && ring[0] && ring[0].length >= 4);
         if (!valid.length) continue;
 
         out.push({
@@ -822,19 +864,31 @@
     }
 
     /* ============================================================
-       RENDER
+       9. RENDER
        ============================================================ */
 
     function cellStyle(feature) {
       const hue = ((feature.properties.index * 137.508) % 360).toFixed(0);
       return {
-        color: `hsl(${hue} 80% 30%)`,
+        color: 'hsl(' + hue + ' 80% 30%)',
         weight: 1.2,
         opacity: 0.85,
-        fillColor: `hsl(${hue} 85% 55%)`,
+        fillColor: 'hsl(' + hue + ' 85% 55%)',
         fillOpacity: 0.34,
         lineJoin: 'round'
       };
+    }
+
+    function tooltipHtml(p) {
+      const area =
+        typeof p.areaKm2 === 'number'
+          ? '<span class="tt-area">≈ ' + p.areaKm2.toLocaleString() + ' km²</span>'
+          : '';
+      return (
+        '<strong>' + escapeHtml(p.name) + '</strong>' +
+        '<div class="tt-coords">' + p.lat.toFixed(4) + ', ' + p.lng.toFixed(4) + '</div>' +
+        area
+      );
     }
 
     function renderCells(features) {
@@ -866,26 +920,8 @@
       ).addTo(map);
     }
 
-    function tooltipHtml(p) {
-      const area =
-        typeof p.areaKm2 === 'number'
-          ? `<span class="tt-area">≈ ${p.areaKm2.toLocaleString()} km²</span>`
-          : '';
-      return (
-        `<strong>${escapeHtml(p.name)}</strong>` +
-        `<div class="tt-coords">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</div>` +
-        area
-      );
-    }
-
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, ch => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      })[ch]);
-    }
-
     /* ============================================================
-       MAIN LOOP (rAF-throttled so drags stay smooth)
+       10. MAIN LOOP
        ============================================================ */
 
     function schedule() {
@@ -899,18 +935,22 @@
 
     function recompute() {
       const t0 = performance.now();
-      const cells = buildCells(state.points);
+
+      // Mid-drag with many points: skip the expensive intersect pass so the
+      // drag stays smooth. The full clipped result lands on dragend.
+      const skipClip = state.dragging && state.points.length > DRAG_CLIP_LIMIT;
+
+      const cells = buildCells(state.points, { clip: !skipClip });
       state.cells = cells;
       renderCells(cells);
+
       state.lastMs = performance.now() - t0;
       updateStatus();
     }
 
     /* ============================================================
-       UI
+       11. UI
        ============================================================ */
-
-    const $ = id => document.getElementById(id);
 
     function updateStatus() {
       $('statPoints').textContent = state.points.length;
@@ -921,21 +961,26 @@
       if (state.points.length < 3) {
         hint = 'Add at least 3 points to build Voronoi cells.';
       } else if (!state.cells.length) {
-        hint = 'No cells inside the clipping area — try points inside the US.';
+        hint = 'No cells inside the clipping area — add points inside the US.';
+      } else if (state.points.length >= MAX_POINTS) {
+        hint = 'Point limit reached (' + MAX_POINTS + '). Delete some to keep it responsive.';
       } else {
         hint = 'Click the map to add a point · drag a dot to move it · click a dot to delete it.';
       }
       $('hint').textContent = hint;
 
       const note = $('note');
-      note.classList.remove('warn', 'ok');
+      note.classList.remove('warn', 'ok', 'bad');
+
       if (state.boundary === 'loading') {
         note.textContent = 'Loading US outline…';
       } else if (state.boundary === 'ready') {
         note.classList.add('ok');
         note.textContent =
-          'Outline loaded (' + state.usStates.length + ' states/territories in CONUS). ' +
-          (state.clipToUS ? 'Cells are clipped to land.' : 'Clipping is off — cells fill the bounding box.');
+          'Outline loaded (' + state.usStates.length + ' polygons in CONUS). ' +
+          (state.clipToUS
+            ? 'Cells are clipped to land.'
+            : 'Clipping is off — cells fill the bounding box.');
       } else {
         note.classList.add('warn');
         note.textContent =
@@ -961,13 +1006,8 @@
     }
 
     function wireUI() {
-      // Click / tap the map to add a point
-      map.on('click', e => {
-        const { lat, lng } = e.latlng;
-        addPoint(lat, lng, '');
-      });
-      
-      $('basemap').addEventListener('change', e => setBasemap(e.target.value));
+      map.on('click', e => addPoint(e.latlng.lat, e.latlng.lng, ''));
+
       $('btnCities').addEventListener('click', loadCities);
       $('btnScatter').addEventListener('click', () => scatter(Number($('rngN').value)));
       $('btnClear').addEventListener('click', resetPoints);
@@ -976,6 +1016,8 @@
       $('rngN').addEventListener('input', e => {
         $('rngNOut').textContent = e.target.value;
       });
+
+      $('basemap').addEventListener('change', e => setBasemap(e.target.value));
 
       $('chkClip').addEventListener('change', e => {
         state.clipToUS = e.target.checked;
@@ -989,26 +1031,41 @@
       });
 
       $('togglePanel').addEventListener('click', () => {
-        const panel = $('panel');
-        const collapsed = panel.classList.toggle('collapsed');
+        const collapsed = $('panel').classList.toggle('collapsed');
         $('togglePanel').textContent = collapsed ? '+' : '–';
         $('togglePanel').setAttribute('aria-expanded', String(!collapsed));
       });
     }
 
     /* ============================================================
-       BOOT
+       12. BOOT
        ============================================================ */
 
-    if (typeof L === 'undefined' || typeof turf === 'undefined') {
-      document.getElementById('note').textContent =
-        'Leaflet or Turf.js failed to load from the CDN — check your connection.';
-      return;
+    function boot() {
+      if (typeof L === 'undefined') {
+        showBasemapNote('Leaflet failed to load from the CDN — check your connection.', 'bad');
+        return;
+      }
+      if (typeof turf === 'undefined') {
+        showBasemapNote('Turf.js failed to load from the CDN — check your connection.', 'bad');
+        return;
+      }
+
+      wireUI();
+      loadCities();    // instant cells from real data
+      loadBoundary();  // then refine by clipping to the real outline
     }
 
-    wireUI();
-    loadCities();     // instant cells from real data
-    loadBoundary();   // then refine by clipping to the actual US outline
+    try {
+      boot();
+    } catch (err) {
+      console.error('[voronoi] boot failed:', err);
+      const note = $('basemapNote');
+      if (note) {
+        note.textContent = 'Startup error: ' + err.message;
+        note.className = 'note bad';
+      }
+    }
   })();
   </script>
 </body>
